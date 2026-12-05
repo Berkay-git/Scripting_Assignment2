@@ -27,7 +27,7 @@ class ClientThread(threading.Thread):
 
         users = {}
         items ={}
-
+        discount =[]
         while 1:
             clientMsg = self.clientsocket.recv(1024).decode()
             Formated_ClientMsg = clientMsg.split(";")
@@ -57,12 +57,15 @@ class ClientThread(threading.Thread):
                     serverMsg = f"loginfail".encode()
                     self.clientsocket.send(serverMsg)
 
+            elif Formated_ClientMsg[0]=="customerlogin":
+                serverMsg = f"customerloginsuccess".encode()
+                self.clientsocket.send(serverMsg)
+
             elif Formated_ClientMsg[0]=="order":  #This is when Checkout&Pay is clicked
                 
-                Formated_ClientMsg[2]  #-> This is for Discount code check
+                validated_order =True
+                total_price = 0
 
-                totol_price = 0
-                
                 try:
                     menu_file = open(menu_file_name,"r")
                     for line in menu_file:
@@ -83,35 +86,62 @@ class ClientThread(threading.Thread):
                     print("File could not be opened")
                     exit(1)
 
-                if Formated_ClientMsg[3]!="":
+                try:
+                    dicount_file = open(dicount_file_name,"r")
+                    for line in dicount_file:
+                        if re.match(validation_for_discount_file,line):
+                            discount.append(re.match(validation_for_discount_file,line).group(1))
+                    dicount_file.close()
+
+                except IOError:
+                    print("File could not be opened")
+                    exit(1)
+
+                if Formated_ClientMsg[2] not in discount and Formated_ClientMsg[2] !="":
+                    validated_order = False
+                    Discount_error = "orderfailure;Discount Code Does Not Exist".encode()
+                    self.clientsocket.send(Discount_error)
+                    
+                if Formated_ClientMsg[3]!="" and validated_order:
                     for item in Formated_ClientMsg[3:]:  #-> This is for orders like item id and size check
                         item= (item.split("-"))
                         item_id = item[0]
                         item_size =item[1]
-
-                        
-                        if item_id in items:
-                            totol_price +=float(items[item_id][item_size])
-    
-                        else:
-                            servermessage = f"orderfailure;Provided item ID ({item_id}) does not exist".encode()
-                            self.clientsocket.send(servermessage)
+                            
+                        if item_id not in items :
+                            validated_order = False
+                            ItemID_error = f"orderfailure;Provided item ID ({item_id}) does not exist".encode()
+                            self.clientsocket.send(ItemID_error)                            
                             break
 
-                    servermessage = f"orderconfirmation;{totol_price}".encode()
-                    self.clientsocket.send(servermessage)
-                        
-                else:
-                    servermessage = f"orderfailure;Cart can not be Empty".encode()
-                    self.clientsocket.send(servermessage)
+                        else:
+                            total_price +=float(items[item_id][item_size])
                     
+                if  Formated_ClientMsg[3]=="" and validated_order:
+                    validated_order = False
+                    Empty_error = "orderfailure;Cart can not be Empty".encode()
+                    self.clientsocket.send(Empty_error)
+
+                if validated_order:
+
+                    if Formated_ClientMsg[2] =="":
+                        servermessage = f"orderconfirmation;{total_price}".encode()
+                        self.clientsocket.send(servermessage)
+                    else:
+                        discount.remove(Formated_ClientMsg[2])
+                        dicount_file = open(dicount_file_name,"w")
+                        dicount_file.write("\n".join(discount))
+                        dicount_file.close()                     
+                        discounted_price = float(total_price)-((float(total_price)/float(10)))
+                        servermessage = f"orderconfirmation;{discounted_price}".encode()
+                        self.clientsocket.send(servermessage)
+     
             elif Formated_ClientMsg[0]=="closeconnection": #This is when Close button is clicked
                 servermessage = f"closeconnectionsuccess".encode()
                 self.clientsocket.send(servermessage)
                 self.clientsocket.close()
                 break
                 
-
             elif Formated_ClientMsg[0]=="report1":
                 pass
 
@@ -126,11 +156,6 @@ class ClientThread(threading.Thread):
 
             elif Formated_ClientMsg[0]=="report5":
                 pass
-
-            if Formated_ClientMsg[0]=="customerlogin":
-                serverMsg = f"customerloginsuccess".encode()
-                self.clientsocket.send(serverMsg)
-                
 
 HOST = "127.0.0.1"
 PORT = 5000

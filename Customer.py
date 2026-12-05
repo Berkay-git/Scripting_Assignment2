@@ -135,11 +135,22 @@ class Customer(Frame):
         message =f"order;{time};{discount};{orders}".encode()
         self.clientsocket.send(message)
         order_message = self.clientsocket.recv(1024).decode()
+        print(order_message)
         order_message = order_message.split(";")
         if order_message[0] =="orderconfirmation":
             messagebox.showinfo("Success","Payment Completed\nTotal is "+order_message[1])
+            self.ItemsList.delete(0, END)
+            self.DiscountLabelEntry.delete(0, END)
         else:
             messagebox.showinfo("Failure","Payment Failed\n"+order_message[1])
+            if order_message[1]=="Cart can not be Empty":
+                pass
+            elif order_message[1] =="Discount Code Does Not Exist":
+                self.DiscountLabelEntry.delete(0, END)
+            else:
+                self.ItemsList.delete(END)
+                
+            
 
 
     def close(self):
