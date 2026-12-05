@@ -1,5 +1,7 @@
 from tkinter import *
 from tkinter import messagebox
+from datetime import datetime
+
 
 class Customer(Frame):
     def __init__(self,clientsocket):
@@ -28,6 +30,22 @@ class Customer(Frame):
 
         self.ItemSizeLabel = Label(self.frame2, text="Size: ")
         self.ItemSizeLabel.pack(padx=5, pady=5, side=LEFT)
+
+        #Here there are 2 solution first basicly we could have chosen the first latter of the string becasue their value is related with that
+        #This way at the end of the bottom we basicly called self.size.get() and get the balue like S M or L
+        """
+        self.ItemSizes = ["Small (S)", "Medium (M)", "Large (L)"]
+        self.size = StringVar()
+        self.size.set(self.ItemSizes[0][0]) First String First Letter
+
+        for ItemSize in self.ItemSizes:
+            self.ItemSizeSelection = Radiobutton(self.frame2, text=ItemSize, value=ItemSize[0], variable=self.size)
+            self.ItemSizeSelection.pack(padx=5, pady=5, side=LEFT)
+        """
+
+        #Or basicly we evaluate the string and striping it and taking the Value in the middle of the () and called at the end of the value with
+        #item_size = (self.size.get().split()[1])[1] -> Which is basicly doing getin Value for example Small (S) spliting then selecting the 1. index which is (S)
+        #Then in the string we have 0-1-2  0 and 2 basicly () so in that case we again select the 1. index which is S and proccesing the value with it when button is pressed
 
         self.ItemSizes = ["Small (S)", "Medium (M)", "Large (L)"]
         self.size = StringVar()
@@ -102,11 +120,41 @@ class Customer(Frame):
         #-----------------------------------------------------------------------------------------------
 
     def add_cart(self):
-        pass
+        item_id = self.itemIDLabelEntry.get() 
+        item_size = (self.size.get().split()[1])[1]
+        if item_id !="":
+            item_details = f"{item_id}-{item_size}" 
+            self.ItemsList.insert(END,item_details)    #In order to insert to the List Box
 
-    def close(self):
-        pass
 
     def checkout(self):
-        pass
-    
+        discount = ""
+        discount = discount+self.DiscountLabelEntry.get()
+        orders =";".join(self.ItemsList.get(0,END))
+        time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        message =f"order;{time};{discount};{orders}".encode()
+        self.clientsocket.send(message)
+        order_message = self.clientsocket.recv(1024).decode()
+        order_message = order_message.split(";")
+        if order_message[0] =="orderconfirmation":
+            messagebox.showinfo("Success","Payment Completed\nTotal is "+order_message[1])
+        else:
+            messagebox.showinfo("Failure","Payment Failed\n"+order_message[1])
+
+
+    def close(self):
+        from Login import LoginScreen
+        from socket import socket, AF_INET, SOCK_STREAM
+        message ="closeconnection".encode()
+        self.clientsocket.send(message)
+        confirmed = self.clientsocket.recv(1024).decode()
+        
+        if confirmed == "closeconnectionsuccess":
+            
+            self.master.destroy()
+            new_client = socket(AF_INET, SOCK_STREAM) #New socket connection for the new socket while server running for other users 
+            new_client.connect(("127.0.0.1", 5000))
+            servermsg = new_client.recv(1024).decode()
+            if servermsg == "connectionsuccess":
+                login = LoginScreen(new_client)
+                login.mainloop()

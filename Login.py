@@ -59,6 +59,7 @@ class LoginScreen(Frame):
     def Continue_as_Customer_Button(self):
         Cusinformation = f"customerlogin".encode() #For the server format
         self.clientsocket.send(Cusinformation)
+        confirmed_information = self.clientsocket.recv(1024).decode()
         self.master.destroy()
         cus = Customer(self.clientsocket)
         cus.mainloop()

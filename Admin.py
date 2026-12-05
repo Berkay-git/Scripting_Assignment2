@@ -40,10 +40,24 @@ class Admin(Frame):
 
 
 
-        #----------------------------------------------------------------
+    #----------------------------------------------------------------
 
-    def close(self):
-        pass
+    def close(self):  
+        from Login import LoginScreen
+        from socket import socket, AF_INET, SOCK_STREAM
+        message ="closeconnection".encode()
+        self.clientsocket.send(message)
+        confirmed = self.clientsocket.recv(1024).decode()
+        
+        if confirmed == "closeconnectionsuccess":
+            
+            self.master.destroy()
+            new_client = socket(AF_INET, SOCK_STREAM)  
+            new_client.connect(("127.0.0.1", 5000))
+            servermsg = new_client.recv(1024).decode()
+            if servermsg == "connectionsuccess":
+                login = LoginScreen(new_client)
+                login.mainloop()
 
     def generate(self):
         pass
