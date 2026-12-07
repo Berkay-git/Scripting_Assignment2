@@ -18,12 +18,12 @@ class Admin(Frame):
         self.ReportLabel = Label(self.frame1, text="Select a Statistical Report:",font=("Arial", 10, "bold"))
         self.ReportLabel.pack(padx=(5,80),pady=10,anchor="w")
 
-        self.Report_Types = ["Top-Selling Item", "Most Common Size per Item", "Most Profitable Category","Sales & Discount Summary","Highest Revenue Day"]
+        self.Report_Types = [("Top-Selling Item","report1"), ("Most Common Size per Item","report2"), ("Most Profitable Category","report3"),("Sales & Discount Summary","report4"),("Highest Revenue Day","report5")]
         self.size = StringVar()
-        self.size.set(self.Report_Types[0])
+        self.size.set(self.Report_Types[0][1])
 
-        for Report_Type in self.Report_Types:
-            self.ReportSelection = Radiobutton(self.frame1, text=Report_Type, value=Report_Type, variable=self.size)
+        for Report_Type,report in self.Report_Types:
+            self.ReportSelection = Radiobutton(self.frame1, text=Report_Type, value=report, variable=self.size)
             self.ReportSelection.pack(padx=5, pady=2,anchor="w")
 
         #----------------------------------------------------------------
@@ -60,4 +60,13 @@ class Admin(Frame):
                 login.mainloop()
 
     def generate(self):
-        pass
+        report_type = self.size.get()
+        report_title =""
+        for title,code in self.Report_Types:
+            if code ==report_type:
+                report_title = title
+                break
+
+        self.clientsocket.send(report_type.encode())
+        generated_document = self.clientsocket.recv(1024).decode()
+        messagebox.showinfo(report_title,f"{generated_document}")
