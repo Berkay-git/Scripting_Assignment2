@@ -7,7 +7,6 @@ menu_lock = threading.RLock()
 discount_lock = threading.RLock()
 orders_lock = threading.RLock()
 
-
 class ClientThread(threading.Thread):
     def __init__(self,clientsocket,clientaddress):
         super().__init__()
@@ -24,16 +23,11 @@ class ClientThread(threading.Thread):
         menu_file_name ="menu.txt"
         orders_file_name ="orders.txt"
 
-
         validation_users_file = re.compile(r'^([a-zA-Z0-9]+);([a-zA-Z0-9]+)$')
         validation_for_discount_file = re.compile(r'^([A-Z0-9]+)$')
         validation_menu_file = re.compile(r'^(\d{3});([a-zA-Z]+);([a-zA-Z]+);(\d+\.\d+);(\d+\.\d+);(\d+\.\d+)$')
         validation_orders_file = re.compile(r'^(\d{4}\-\d{2}\-\d{2} \d{2}:\d{2}:\d{2});([YN]);(\d+\.\d+);([\d{3}\-A-Z\;]+)$')
 
-
-        
-        
-        
         while 1:
             clientMsg = self.clientsocket.recv(1024).decode()
             Formated_ClientMsg = clientMsg.split(";")
@@ -183,18 +177,83 @@ class ClientThread(threading.Thread):
                 self.clientsocket.send(serverMsg)
 
             elif Formated_ClientMsg[0]=="report3":
+                coffee_Revenue = 0.0
+                dessert_Revenue = 0.0
+                
 
-                serverMsg = f"report3;{";".join(values)}".encode()
+                with menu_lock:
+                    items = self.reading_menu_file(menu_file_name,validation_menu_file)
+
+                with orders_lock:
+                    orders = self.reading_orders_file(orders_file_name,validation_orders_file)
+
+                for order_information in orders.values():
+                    items_couples_with_sizes =  order_information["ordered_items"].split(";")
+                    isdiscount =  order_information["dis_applied"]
+
+                    for items_with_sizes in items_couples_with_sizes:
+                        item_id = items_with_sizes.split("-")[0] # tHEN I AM again formating with coming data like 102-M i am spliting with respect to - and get the first part of the string which is id
+                        item_size =items_with_sizes.split("-")[1]
+
+                        if isdiscount =="N":
+                            
+                            if items[item_id]["category"] == "Coffee":
+                                coffee_Revenue += float(items[item_id][item_size])
+                            else:
+                                dessert_Revenue += float(items[item_id][item_size])
+
+                        else:
+                            if items[item_id]["category"] == "Coffee":
+                                coffee_Revenue += float(items[item_id][item_size]) - ((float(items[item_id][item_size]))/10)
+                            else:
+                                dessert_Revenue += float(items[item_id][item_size]) - ((float(items[item_id][item_size]))/10)
+
+                if coffee_Revenue>dessert_Revenue:
+                    result = f"Coffee Catagory has highest total revenue with {coffee_Revenue}"
+
+                elif coffee_Revenue<dessert_Revenue:
+                    result = f"Dessert Catagory has highest total revenue {dessert_Revenue}"
+
+                else:
+                    result = f"Coffe and Dessert both have same total revenue {coffee_Revenue}"
+
+                serverMsg = f"report3;{result}".encode()
                 self.clientsocket.send(serverMsg)
 
             elif Formated_ClientMsg[0]=="report4":
 
-                serverMsg = f"report4;{";".join(values)}".encode()
+                discount_count = 0
+                total_count = 0
+                total_revenue = 0.0
+
+                with orders_lock:
+                    orders = self.reading_orders_file(orders_file_name,validation_orders_file)
+
+                for order in orders.values():
+                    total_revenue +=float(order["total_price"])
+                    if order["dis_applied"] == "Y":
+                        discount_count += 1
+                        total_count +=1
+                    else:
+                        total_count +=1
+
+                serverMsg = f"report4;The total revenue:{total_revenue}\nTotal order:{total_count}\n{discount_count} of them discounted".encode()
                 self.clientsocket.send(serverMsg)
 
             elif Formated_ClientMsg[0]=="report5":
+                highest_revenue = -1
+                with orders_lock:
+                    orders = self.reading_orders_file(orders_file_name,validation_orders_file)
 
-                serverMsg = f"report5;{";".join(values)}".encode()
+                for day,order in orders.items():
+                    if float(order["total_price"])> highest_revenue:
+                        highest_revenue = float(order["total_price"])
+                        that_day = day
+                    elif float(order["total_price"])==highest_revenue:
+                        if (day>that_day):
+                            that_day=day
+
+                serverMsg = f"report5;Highest revenue is {highest_revenue} at {that_day}".encode()
                 self.clientsocket.send(serverMsg)
 
     def reading_user_file(self,users_file_name,validation_users_file):
@@ -293,8 +352,6 @@ class ClientThread(threading.Thread):
         except IOError:
             print("File could not be opened")
             exit(1)
-
-
 
 HOST = "127.0.0.1"
 PORT = 5000
